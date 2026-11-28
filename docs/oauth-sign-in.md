@@ -49,7 +49,7 @@ Provide a store implementing `SignInAttemptStoreInterface` when running a shared
 
 The resolver runs for each initiation and callback. In a long-lived runtime, read the current request's trusted connection metadata in that resolver; do not capture the first request's address in a shared service. `SignInClient::fromAddress()` accepts an address from such a trusted request source.
 
-For a Core application, define this resolver and pass it as `clientResolver: $coreClientResolver`:
+For a Core application using Core 0.11.3 or newer, define this resolver and pass it as `clientResolver: $coreClientResolver`:
 
 ```php
 use Assegai\Core\Http\Requests\Request;
