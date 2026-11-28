@@ -13,6 +13,8 @@ use Assegai\Auth\OAuth\ValueObjects\OAuthAuthorizationRequest;
 use Assegai\Auth\OAuth\ValueObjects\OAuthLoginResult;
 use Assegai\Auth\Strategies\JwtAuthStrategy;
 use Assegai\Auth\Strategies\SessionAuthStrategy;
+use Assegai\Auth\SignIn\SignInStage;
+use Assegai\Auth\SignIn\SignInThrottle;
 
 class OAuth2AuthStrategy
 {
@@ -24,12 +26,14 @@ class OAuth2AuthStrategy
     private readonly ?SessionAuthStrategy $sessionStrategy = null,
     private readonly ?JwtAuthStrategy $jwtStrategy = null,
     private readonly bool $usePkce = true,
+    private readonly ?SignInThrottle $signInThrottle = null,
   )
   {
   }
 
   public function beginLogin(): OAuthAuthorizationRequest
   {
+    $this->signInThrottle?->enforce(SignInStage::Initiation, $this->provider->getName());
     $state = $this->generateState();
     $codeVerifier = null;
     $codeChallenge = null;
@@ -54,14 +58,13 @@ class OAuth2AuthStrategy
    */
   public function handleCallback(array $callback): OAuthLoginResult
   {
-    if (isset($callback['error']) && is_string($callback['error']) && $callback['error'] !== '') {
-      throw new OAuthProviderException('OAuth provider returned an error: ' . $callback['error']);
-    }
-
+    $this->signInThrottle?->enforce(SignInStage::Callback, $this->provider->getName());
+    $providerError = $callback['error'] ?? null;
+    $hasProviderError = is_string($providerError) && $providerError !== '';
     $code = $callback['code'] ?? null;
     $state = $callback['state'] ?? null;
 
-    if (!is_string($code) || $code === '') {
+    if (!$hasProviderError && (!is_string($code) || $code === '')) {
       throw new OAuthException('OAuth callback is missing the authorization code.');
     }
 
@@ -79,6 +82,10 @@ class OAuth2AuthStrategy
 
     if ($this->usePkce && $codeVerifier === null) {
       throw new OAuthStateException('Invalid or expired OAuth state.');
+    }
+
+    if ($hasProviderError) {
+      throw new OAuthProviderException('OAuth provider returned an error: ' . $providerError);
     }
 
     $tokens = $this->provider->exchangeCode($this->config, $code, $codeVerifier);

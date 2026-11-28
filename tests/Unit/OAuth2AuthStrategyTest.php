@@ -286,5 +286,6 @@ it('surfaces provider callback errors cleanly', function () {
 
   expect(fn () => $strategy->handleCallback([
     'error' => 'access_denied',
+    'state' => 'state-123',
   ]))->toThrow(OAuthProviderException::class);
 });
