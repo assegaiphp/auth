@@ -1,5 +1,8 @@
 <?php
 
+require_once __DIR__ . '/Support/MutableClock.php';
+require_once __DIR__ . '/Support/CountingOAuthProvider.php';
+
 /*
 |--------------------------------------------------------------------------
 | Test Case

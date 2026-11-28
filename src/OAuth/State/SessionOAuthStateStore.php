@@ -3,15 +3,38 @@
 namespace Assegai\Auth\OAuth\State;
 
 use Assegai\Auth\Exceptions\OAuthException;
+use Assegai\Auth\Interfaces\ClockInterface;
 use Assegai\Auth\Interfaces\OAuthStateStoreInterface;
+use Assegai\Auth\Support\SystemClock;
+use InvalidArgumentException;
 
 class SessionOAuthStateStore implements OAuthStateStoreInterface
 {
   private const string SESSION_KEY = '__assegai_oauth_state';
+  public const int MAX_LIFETIME_SECONDS = 900;
+  private int $lifetimeSeconds = 300;
+  private ?ClockInterface $clock = null;
+
+  public function __construct(
+    int $lifetimeSeconds = 300,
+    ClockInterface $clock = new SystemClock(),
+  )
+  {
+    if ($lifetimeSeconds < 1 || $lifetimeSeconds > self::MAX_LIFETIME_SECONDS) {
+      throw new InvalidArgumentException('OAuth state lifetime must be between 1 and 900 seconds.');
+    }
+    $this->lifetimeSeconds = $lifetimeSeconds;
+    $this->clock = $clock;
+  }
 
   public function store(string $provider, string $state, ?string $codeVerifier = null): void
   {
     $this->ensureSessionStarted();
+    $now = ($this->clock ?? new SystemClock())->now();
+
+    if ($now < 0 || $now > PHP_INT_MAX - $this->lifetimeSeconds) {
+      throw new OAuthException('Invalid clock for OAuth state handling.');
+    }
 
     if (!isset($_SESSION[self::SESSION_KEY]) || !is_array($_SESSION[self::SESSION_KEY])) {
       $_SESSION[self::SESSION_KEY] = [];
@@ -20,6 +43,8 @@ class SessionOAuthStateStore implements OAuthStateStoreInterface
     $_SESSION[self::SESSION_KEY][$provider] = [
       'state' => $state,
       'code_verifier' => $codeVerifier,
+      'issued_at' => $now,
+      'expires_at' => $now + $this->lifetimeSeconds,
     ];
   }
 
@@ -29,7 +54,22 @@ class SessionOAuthStateStore implements OAuthStateStoreInterface
 
     $stored = $_SESSION[self::SESSION_KEY][$provider] ?? null;
 
-    if (!is_array($stored) || ($stored['state'] ?? null) !== $state) {
+    if (!is_array($stored)) {
+      return null;
+    }
+
+    $issuedAt = $stored['issued_at'] ?? null;
+    $expiresAt = $stored['expires_at'] ?? null;
+    $now = ($this->clock ?? new SystemClock())->now();
+
+    if (!is_int($issuedAt) || !is_int($expiresAt) || $issuedAt < 0
+      || $expiresAt <= $issuedAt || $expiresAt - $issuedAt > self::MAX_LIFETIME_SECONDS
+      || $now < $issuedAt || $now >= $expiresAt) {
+      unset($_SESSION[self::SESSION_KEY][$provider]);
+      return null;
+    }
+
+    if (!is_string($stored['state'] ?? null) || !hash_equals($stored['state'], $state)) {
       return null;
     }
 
@@ -39,9 +79,11 @@ class SessionOAuthStateStore implements OAuthStateStoreInterface
       return null;
     }
 
-    return is_string($stored['code_verifier'])
-      ? $stored['code_verifier']
-      : '';
+    if ($stored['code_verifier'] === null) {
+      return '';
+    }
+
+    return is_string($stored['code_verifier']) ? $stored['code_verifier'] : null;
   }
 
   protected function ensureSessionStarted(): void
@@ -51,10 +93,7 @@ class SessionOAuthStateStore implements OAuthStateStoreInterface
     }
 
     if ($this->shouldUsePseudoSession()) {
-      if (!isset($_SESSION) || !is_array($_SESSION)) {
-        $_SESSION = [];
-      }
-
+      $_SESSION = $this->normalizePseudoSession($_SESSION ?? null);
       return;
     }
 
@@ -72,6 +111,12 @@ class SessionOAuthStateStore implements OAuthStateStoreInterface
     if (false === session_start($sessionOptions)) {
       throw new OAuthException('Failed to start the session for OAuth state handling.');
     }
+  }
+
+  /** @return array<array-key, mixed> */
+  private function normalizePseudoSession(mixed $session): array
+  {
+    return is_array($session) ? $session : [];
   }
 
   protected function shouldUseSessionCookies(): bool

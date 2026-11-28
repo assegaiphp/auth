@@ -281,10 +281,19 @@ $result = $oauth->handleCallback($_GET);
 - generates a secure state value
 - generates PKCE verifier/challenge by default
 - stores the state in the configured `OAuthStateStoreInterface`
+- rejects expired or previously consumed session state before exchanging a code
 - exchanges the callback code for tokens
 - fetches the provider profile
 - resolves a local user object
 - optionally hands that user into session and/or JWT auth
+
+### State expiry and sign-in limits
+
+`SessionOAuthStateStore` keeps a pending login for five minutes by default. Set `lifetimeSeconds` to a value between 1 and 900 seconds to fit your sign-in flow. An expired callback must start a new login.
+
+Configure `SignInThrottle` to limit both authorization starts and callbacks across requests and workers. Use a persistent budget store and the connection address supplied by your server. Core applications can apply `SignInThrottleFilter` to return HTTP `429` with `Retry-After` when a budget is exhausted.
+
+See [OAuth sign-in protection](./docs/oauth-sign-in.md) for storage requirements, configuration, HTTP handling and deployment scope.
 
 ### Current OAuth boundaries
 
