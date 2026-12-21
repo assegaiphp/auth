@@ -4,6 +4,8 @@ namespace Assegai\Auth\OAuth\State;
 
 use Assegai\Auth\Exceptions\OAuthException;
 use Assegai\Auth\Interfaces\ClockInterface;
+use Assegai\Auth\Interfaces\TimestampClockInterface;
+use Assegai\Auth\Support\LegacyClockAdapter;
 use Assegai\Auth\Interfaces\OAuthStateStoreInterface;
 use Assegai\Auth\Support\SystemClock;
 use InvalidArgumentException;
@@ -13,24 +15,24 @@ class SessionOAuthStateStore implements OAuthStateStoreInterface
   private const string SESSION_KEY = '__assegai_oauth_state';
   public const int MAX_LIFETIME_SECONDS = 900;
   private int $lifetimeSeconds = 300;
-  private ?ClockInterface $clock = null;
+  private ?TimestampClockInterface $clock = null;
 
   public function __construct(
     int $lifetimeSeconds = 300,
-    ClockInterface $clock = new SystemClock(),
+    ClockInterface|TimestampClockInterface $clock = new SystemClock(),
   )
   {
     if ($lifetimeSeconds < 1 || $lifetimeSeconds > self::MAX_LIFETIME_SECONDS) {
       throw new InvalidArgumentException('OAuth state lifetime must be between 1 and 900 seconds.');
     }
     $this->lifetimeSeconds = $lifetimeSeconds;
-    $this->clock = $clock;
+    $this->clock = $clock instanceof TimestampClockInterface ? $clock : new LegacyClockAdapter($clock);
   }
 
   public function store(string $provider, string $state, ?string $codeVerifier = null): void
   {
     $this->ensureSessionStarted();
-    $now = ($this->clock ?? new SystemClock())->now();
+    $now = ($this->clock ?? new SystemClock())->getCurrentTimestamp();
 
     if ($now < 0 || $now > PHP_INT_MAX - $this->lifetimeSeconds) {
       throw new OAuthException('Invalid clock for OAuth state handling.');
@@ -60,7 +62,7 @@ class SessionOAuthStateStore implements OAuthStateStoreInterface
 
     $issuedAt = $stored['issued_at'] ?? null;
     $expiresAt = $stored['expires_at'] ?? null;
-    $now = ($this->clock ?? new SystemClock())->now();
+    $now = ($this->clock ?? new SystemClock())->getCurrentTimestamp();
 
     if (!is_int($issuedAt) || !is_int($expiresAt) || $issuedAt < 0
       || $expiresAt <= $issuedAt || $expiresAt - $issuedAt > self::MAX_LIFETIME_SECONDS

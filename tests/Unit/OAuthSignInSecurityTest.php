@@ -30,7 +30,7 @@ beforeEach(function (): void {
   $this->config = new OAuthProviderConfig('local-id', 'unused-local-secret', 'https://example.test/callback', 'https://example.test/authorize', 'https://example.test/token', 'https://example.test/profile');
   $this->throttle = new SignInThrottle(
     store: new SqliteSignInAttemptStore($this->directory . '/attempts.sqlite'),
-    clientResolver: fn () => SignInClient::fromAddress('127.0.0.1'),
+    clientResolver: fn () => SignInClient::createFromAddress('127.0.0.1'),
     scope: 'oauth-tests',
     initiation: new SignInBudget(1, 10),
     callback: new SignInBudget(1, 10),
@@ -124,7 +124,7 @@ it('rejects a provider error with no state', function () {
 it('rejects an unverified client before any provider authorization request', function () {
   $throttle = new SignInThrottle(
     new SqliteSignInAttemptStore($this->directory . '/attempts.sqlite'),
-    fn () => SignInClient::fromServer(['HTTP_X_FORWARDED_FOR' => '192.0.2.1']),
+    fn () => SignInClient::createFromServer(['HTTP_X_FORWARDED_FOR' => '192.0.2.1']),
     'missing-connection-tests',
   );
   $strategy = new OAuth2AuthStrategy($this->provider, $this->config, $this->states, signInThrottle: $throttle);
@@ -140,7 +140,7 @@ it('rejects storage failure before callback exchange and preserves the pending s
       throw new SignInStoreException('Deliberately unavailable local test store.');
     }
   };
-  $throttle = new SignInThrottle($store, fn () => SignInClient::fromAddress('127.0.0.1'), 'failed-store-tests');
+  $throttle = new SignInThrottle($store, fn () => SignInClient::createFromAddress('127.0.0.1'), 'failed-store-tests');
   $strategy = new OAuth2AuthStrategy($this->provider, $this->config, $this->states, signInThrottle: $throttle);
   expect(fn () => $strategy->handleCallback(['code' => 'local-code', 'state' => $request->state]))
     ->toThrow(SignInStoreException::class);

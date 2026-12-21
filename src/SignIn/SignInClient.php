@@ -13,19 +13,36 @@ final readonly class SignInClient
   {
   }
 
-  /** @param array<string, mixed> $server Trusted per-request server metadata. */
+  /**
+   * @param array<string, mixed> $server Trusted per-request server metadata.
+   * @deprecated Since 0.11.x. Use createFromServer(); retained through 0.12.x, removed in 0.13.0.
+   */
   public static function fromServer(array $server): self
+  {
+    return self::createFromServer($server);
+  }
+
+  /**
+   * @deprecated Since 0.11.x. Use createFromAddress(); retained through 0.12.x, removed in 0.13.0.
+   */
+  public static function fromAddress(string $address): self
+  {
+    return self::createFromAddress($address);
+  }
+
+  /** @param array<string, mixed> $server Trusted per-request server metadata. */
+  public static function createFromServer(array $server): self
   {
     $address = $server['REMOTE_ADDR'] ?? null;
     if (!is_string($address)) {
       throw new InvalidArgumentException('Sign-in throttling requires the connection remote address.');
     }
 
-    return self::fromAddress($address);
+    return self::createFromAddress($address);
   }
 
   /** Use the connection address from a trusted request object, not user input. */
-  public static function fromAddress(string $address): self
+  public static function createFromAddress(string $address): self
   {
     if (filter_var($address, FILTER_VALIDATE_IP) === false) {
       throw new InvalidArgumentException('The connection remote address must be a valid IP address.');

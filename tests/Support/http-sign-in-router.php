@@ -45,7 +45,7 @@ $clock = new MutableClock();
 RuntimeContext::set(Request::class, Request::createFromGlobals());
 $throttle = new SignInThrottle(
   store: new SqliteSignInAttemptStore((string) getenv('ASSEGAI_AUTH_TEST_BUDGET_DB')),
-  clientResolver: static fn () => SignInClient::fromAddress(
+  clientResolver: static fn () => SignInClient::createFromAddress(
     Request::resolveCurrent()->getConnectionAddress() ?? throw new RuntimeException('Missing connection address.'),
   ),
   scope: 'native-http-test',

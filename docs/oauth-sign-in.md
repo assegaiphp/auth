@@ -30,7 +30,7 @@ use Assegai\Auth\SignIn\Stores\SqliteSignInAttemptStore;
 
 $throttle = new SignInThrottle(
   store: new SqliteSignInAttemptStore('/var/lib/example-auth/sign-in.sqlite'),
-  clientResolver: static fn () => SignInClient::fromServer($_SERVER),
+  clientResolver: static fn () => SignInClient::createFromServer($_SERVER),
   scope: 'example-app.sign-in',
   initiation: new SignInBudget(attempts: 10, windowSeconds: 60),
   callback: new SignInBudget(attempts: 20, windowSeconds: 60),
@@ -45,16 +45,16 @@ Provide a store implementing `SignInAttemptStoreInterface` when running a shared
 
 ## Connection identity
 
-`SignInClient::fromServer()` reads only `REMOTE_ADDR` from trusted server metadata. It rejects missing or invalid addresses and ignores `Forwarded`, `X-Forwarded-For` and other request headers. Equivalent IPv6 spellings and IPv4-mapped IPv6 addresses use the same identity.
+`SignInClient::createFromServer()` reads only `REMOTE_ADDR` from trusted server metadata. It rejects missing or invalid addresses and ignores `Forwarded`, `X-Forwarded-For` and other request headers. Equivalent IPv6 spellings and IPv4-mapped IPv6 addresses use the same identity.
 
-The resolver runs for each initiation and callback. In a long-lived runtime, read the current request's trusted connection metadata in that resolver; do not capture the first request's address in a shared service. `SignInClient::fromAddress()` accepts an address from such a trusted request source.
+The resolver runs for each initiation and callback. In a long-lived runtime, read the current request's trusted connection metadata in that resolver; do not capture the first request's address in a shared service. `SignInClient::createFromAddress()` accepts an address from such a trusted request source.
 
 For a Core application using Core 0.11.3 or newer, define this resolver and pass it as `clientResolver: $coreClientResolver`:
 
 ```php
 use Assegai\Core\Http\Requests\Request;
 
-$coreClientResolver = static fn () => SignInClient::fromAddress(
+$coreClientResolver = static fn () => SignInClient::createFromAddress(
   Request::resolveCurrent()->getConnectionAddress()
     ?? throw new RuntimeException('Sign-in requires a valid connection address.'),
 );
@@ -74,7 +74,7 @@ use Assegai\Auth\OAuth\Providers\GitHubOAuthProvider;
 
 $oauth = new OAuth2AuthStrategy(
   provider: new GitHubOAuthProvider(),
-  config: GitHubOAuthProvider::defaultConfig(
+  config: GitHubOAuthProvider::createDefaultConfig(
     clientId: 'your-github-client-id',
     clientSecret: 'your-github-client-secret',
     redirectUri: 'https://example.com/auth/github/callback',
