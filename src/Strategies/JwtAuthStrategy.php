@@ -262,13 +262,22 @@ class JwtAuthStrategy implements AuthStrategyInterface
       return false;
     }
 
-    if ($this->audience !== '' && !$this->audienceMatches($decoded->aud ?? null)) {
+    if ($this->audience !== '' && !$this->matchesAudience($decoded->aud ?? null)) {
       return false;
     }
 
     return true;
   }
 
+  protected function matchesAudience(mixed $audienceClaim): bool
+  {
+    // Preserve existing subclass overrides during the compatibility period.
+    return $this->audienceMatches($audienceClaim);
+  }
+
+  /**
+   * @deprecated Since 0.11.x. Use matchesAudience(); retained through 0.12.x, removed in 0.13.0.
+   */
   protected function audienceMatches(mixed $audienceClaim): bool
   {
     if (is_string($audienceClaim)) {

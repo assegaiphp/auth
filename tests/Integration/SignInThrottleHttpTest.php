@@ -118,7 +118,7 @@ it('resolves each Core request peer in a reused throttle and rejects missing tra
     $store = new SqliteSignInAttemptStore($directory . '/attempts.sqlite');
     $throttle = new SignInThrottle(
       store: $store,
-      clientResolver: static fn () => SignInClient::fromAddress(
+      clientResolver: static fn () => SignInClient::createFromAddress(
         Request::resolveCurrent()->getConnectionAddress()
           ?? throw new RuntimeException('Missing connection address.'),
       ),

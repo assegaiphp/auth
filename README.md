@@ -216,7 +216,7 @@ $sessionStrategy = new SessionAuthStrategy([
 
 $oauth = new OAuth2AuthStrategy(
   provider: new GitHubOAuthProvider(),
-  config: GitHubOAuthProvider::defaultConfig(
+  config: GitHubOAuthProvider::createDefaultConfig(
     clientId: 'your-github-client-id',
     clientSecret: 'your-github-client-secret',
     redirectUri: 'https://example.com/auth/github/callback',
@@ -256,7 +256,7 @@ $jwtStrategy = new JwtAuthStrategy([
 
 $oauth = new OAuth2AuthStrategy(
   provider: new GitHubOAuthProvider(),
-  config: GitHubOAuthProvider::defaultConfig(
+  config: GitHubOAuthProvider::createDefaultConfig(
     clientId: 'your-github-client-id',
     clientSecret: 'your-github-client-secret',
     redirectUri: 'https://example.com/auth/github/callback',
@@ -405,6 +405,11 @@ This package handles the strategy side of that flow. The application still owns 
 ```bash
 vendor/bin/pest
 ```
+
+## API migration
+
+See [API method migration](docs/api-migration.md) for replacement method names
+introduced in 0.11.x, compatibility through 0.12.x and removal in 0.13.0.
 
 ## License
 

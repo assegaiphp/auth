@@ -43,6 +43,20 @@ class GitHubOAuthProvider extends AbstractOAuthProvider
     );
   }
 
+  public static function createDefaultConfig(
+    string $clientId,
+    string $clientSecret,
+    string $redirectUri,
+    array $scopes = ['read:user', 'user:email'],
+  ): OAuthProviderConfig
+  {
+    // Keep dispatching existing subclass overrides during the compatibility period.
+    return static::defaultConfig($clientId, $clientSecret, $redirectUri, $scopes);
+  }
+
+  /**
+   * @deprecated Since 0.11.x. Use createDefaultConfig(); retained through 0.12.x, removed in 0.13.0.
+   */
   public static function defaultConfig(
     string $clientId,
     string $clientSecret,
